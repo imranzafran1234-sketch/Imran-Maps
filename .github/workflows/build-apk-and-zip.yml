@@ -22,7 +22,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -31,17 +30,22 @@ jobs:
           java-version: 21
 
       - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Build web app
         env:
@@ -54,7 +58,7 @@ jobs:
           cd dist
           zip -r ../release-assets/imran-maps-web.zip .
 
-      - name: Configure Capacitor & Android
+      - name: Configure Capacitor
         env:
           SERVER_URL: ${{ secrets.SERVER_URL }}
         run: |
@@ -62,18 +66,24 @@ jobs:
 
           node -e "
             const fs = require('fs');
-            const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
-            const serverUrl = (process.env.SERVER_URL || '').trim();
+            const path = 'capacitor.config.json';
 
-            if (serverUrl && /^https?:\/\//i.test(serverUrl)) {
+            if (!fs.existsSync(path)) {
+              throw new Error('capacitor.config.json not found');
+            }
+
+            const cfg = JSON.parse(fs.readFileSync(path, 'utf8'));
+            const url = (process.env.SERVER_URL || '').trim();
+
+            if (url && /^https?:\/\//i.test(url)) {
               cfg.server = {
                 ...(cfg.server || {}),
-                url: serverUrl,
-                cleartext: serverUrl.startsWith('http://')
+                url,
+                cleartext: url.startsWith('http://')
               };
             }
 
-            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2));
+            fs.writeFileSync(path, JSON.stringify(cfg, null, 2));
           "
 
           if [ ! -d android ]; then
@@ -82,14 +92,19 @@ jobs:
 
           npx cap sync android
 
+      - name: Configure Android SDK path
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
       - name: Ensure Android permissions
         run: |
           node -e "
             const fs = require('fs');
             const path = 'android/app/src/main/AndroidManifest.xml';
+
             let xml = fs.readFileSync(path, 'utf8');
 
-            const perms = [
+            const permissions = [
               'android.permission.INTERNET',
               'android.permission.ACCESS_NETWORK_STATE',
               'android.permission.ACCESS_COARSE_LOCATION',
@@ -97,7 +112,8 @@ jobs:
               'android.permission.WAKE_LOCK'
             ];
 
-            const missing = perms.filter(p => !xml.includes(p));
+            const missing = permissions.filter(p => !xml.includes(p));
+
             const insert = missing.map(p =>
               '    <uses-permission android:name=\"' + p + '\" />'
             ).join('\n');
