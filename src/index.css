@@ -1,0 +1,103 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #09090d;
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Android Box D-pad & keyboard focus accessibility */
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  a:focus-visible,
+  [tabindex="0"]:focus-visible {
+    outline: 2px solid #c084fc;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom slim dark scrollbars for route/settings drawers */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 92, 246, 0.6);
+}
+
+/* MapLibre attribution tuned to dark purple aesthetic */
+.maplibregl-ctrl-attrib {
+  background: rgba(9, 9, 13, 0.72) !important;
+  color: rgba(203, 213, 225, 0.8) !important;
+  backdrop-filter: blur(8px);
+  border-radius: 8px 0 0 0 !important;
+  font-size: 10px !important;
+  padding: 2px 6px !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #c4b5fd !important;
+}
+
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1) opacity(0.75);
+}
+
+.maplibregl-ctrl-scale {
+  background: rgba(9, 9, 13, 0.68) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(167, 139, 250, 0.65) !important;
+  border-radius: 4px !important;
+  font-family: var(--font-mono) !important;
+  font-size: 10px !important;
+  padding: 1px 6px !important;
+}
+
+/* Safe area helpers for Android/iOS notch & bottom gesture bar */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

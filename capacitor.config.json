@@ -1,0 +1,13 @@
+{
+  "appId": "com.imranmaps.app",
+  "appName": "IMRAN MAPS",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

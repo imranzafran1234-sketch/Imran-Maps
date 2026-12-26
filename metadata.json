@@ -1,0 +1,6 @@
+{
+  "name": "IMRAN MAPS",
+  "description": "Sistem navigasi GPS pintar berasaskan OpenStreetMap dan MapLibre dengan panduan suara dwi-bahasa, paparan trafik langsung, amaran lampu isyarat, mod peta 3D/satelit/bentuk muka bumi, dan sokongan Android Box serta PWA.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

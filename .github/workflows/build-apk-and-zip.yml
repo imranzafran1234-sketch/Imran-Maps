@@ -1,0 +1,126 @@
+name: Build ZIP & Android APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Build web app (dist/)
+        env:
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+        run: npm run build
+
+      - name: Prepare output folder and web ZIP
+        run: |
+          mkdir -p release-assets
+          (cd dist && zip -r ../release-assets/imran-maps-web.zip .)
+
+      - name: Configure Capacitor & Android platform
+        env:
+          SERVER_URL: ${{ secrets.SERVER_URL }}
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          node -e "
+            const fs = require('fs');
+            const cfg = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
+            const serverUrl = (process.env.SERVER_URL || '').trim();
+            if (serverUrl && /^https?:\/\//i.test(serverUrl)) {
+              cfg.server = { ...(cfg.server || {}), url: serverUrl, cleartext: serverUrl.startsWith('http://') };
+              console.log('Configured Capacitor remote SERVER_URL');
+            }
+            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2));
+          "
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Ensure Android GPS & network permissions
+        run: |
+          node -e "
+            const fs = require('fs');
+            const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+            let xml = fs.readFileSync(manifestPath, 'utf8');
+            const perms = [
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_NETWORK_STATE',
+              'android.permission.ACCESS_COARSE_LOCATION',
+              'android.permission.ACCESS_FINE_LOCATION',
+              'android.permission.WAKE_LOCK'
+            ];
+            const toInsert = perms
+              .filter((p) => !xml.includes(p))
+              .map((p) => '    <uses-permission android:name=\"' + p + '\" />')
+              .join('\n');
+            if (toInsert) {
+              xml = xml.replace('<application', toInsert + '\n\n    <application');
+              fs.writeFileSync(manifestPath, xml, 'utf8');
+            }
+          "
+
+      - name: Build Android APK (Debug)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Package APK & extractable APK ZIP
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/imran-maps-debug.apk
+          (cd release-assets && zip -r imran-maps-apk-extracted.zip imran-maps-debug.apk)
+          ls -lh release-assets
+
+      - name: Upload Web ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: imran-maps-web-zip
+          path: release-assets/imran-maps-web.zip
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: imran-maps-apk
+          path: release-assets/imran-maps-debug.apk
+
+      - name: Upload extractable APK ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: imran-maps-apk-zip-extract
+          path: release-assets/imran-maps-apk-extracted.zip
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/imran-maps-web.zip
+            release-assets/imran-maps-debug.apk
+            release-assets/imran-maps-apk-extracted.zip
